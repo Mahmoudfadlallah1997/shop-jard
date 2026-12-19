@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>جرد وحسابات الموردين</title>
+<meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f4f6f8;--fg:#1b1f24;--card:#fff;--mut:#667085;--pri:#0f766e;--prif:#fff;--bad:#b42318;--good:#067647;--line:#e4e7ec;--warn:#fff4d6}
+@media (prefers-color-scheme:dark){:root{--bg:#12161a;--fg:#eef1f4;--card:#1c2229;--mut:#98a2b3;--pri:#2dd4bf;--prif:#06241f;--bad:#f97066;--good:#47cd89;--line:#2c353f;--warn:#3a3213}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;padding:0 14px 90px}
+#app{max-width:560px;margin:0 auto}
+header{display:flex;align-items:center;gap:10px;padding:16px 0 10px;flex-wrap:wrap}
+h1{font-size:21px;margin:0;flex:1}
+button{font:inherit;cursor:pointer}
+.back{background:none;border:1px solid var(--line);color:var(--fg);border-radius:10px;padding:8px 12px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
+.card small{display:block;color:var(--mut);font-size:12.5px;line-height:1.3;min-height:33px}
+.card b{font-size:19px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big{background:var(--card);border:1px solid var(--line);color:var(--fg);border-radius:16px;min-height:96px;font-size:17px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px}
+.big span{font-size:30px}
+.big.pri{background:var(--pri);color:var(--prif);border-color:var(--pri)}
+.form{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:12px}
+.f{display:grid;gap:5px}
+.f span{color:var(--mut);font-size:14.5px}
+input,select{font:inherit;font-size:17px;width:100%;min-height:50px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+input[type=number]{text-align:right}
+.primary{background:var(--pri);color:var(--prif);border:0;border-radius:14px;min-height:56px;font-size:18px;font-weight:700}
+.sec{background:none;border:1px solid var(--line);color:var(--fg);border-radius:12px;min-height:48px;padding:8px 14px}
+.tot{color:var(--mut);min-height:24px;font-weight:600}
+.note{background:var(--warn);border-radius:12px;padding:12px;margin:8px 0}
+.row{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.row .nm{flex:1;font-weight:600;min-width:0}
+.row small{display:block;color:var(--mut);font-weight:400;font-size:13.5px}
+.row input{width:96px;min-height:46px}
+.row .amt{font-weight:700;white-space:nowrap}
+.diff{min-width:74px;text-align:center;font-size:14px;font-weight:700}
+.ok{color:var(--good)}.plus{color:var(--good)}.minus{color:var(--bad)}
+.neg{color:var(--bad)}
+.tap{cursor:pointer}
+.mini{background:none;border:1px solid var(--line);color:var(--mut);border-radius:10px;padding:6px 10px;font-size:14px}
+.mini.armed,.sec.armed{border-color:var(--bad);color:var(--bad)}
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.sum .card{text-align:start}
+.sum .card small{min-height:0}
+h2{font-size:17px;margin:16px 0 8px}
+.bar{display:flex;gap:8px;margin:12px 0}
+.bar button{flex:1}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1b1f24;color:#fff;padding:12px 20px;border-radius:24px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast"></div>
+<script>
+(function(){
+const COLS=['suppliers','products','purchases','payments','sales','counts'];
+const D={suppliers:[],products:[],purchases:[],payments:[],sales:[],counts:[]};
+const KEY='shop-jard-v1';let view='home',arg=null;
+const last={sup:'',date:''};
+const $=s=>document.querySelector(s);
+const app=$('#app');
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>(Math.round((+n||0)*100)/100).toLocaleString('en-US');
+const today=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+const num=s=>+(($(s)||{}).value)||0;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const byId=(a,id)=>a.find(x=>x.id===id);
+const srt=a=>[...a].sort((x,y)=>String(x.name||'').localeCompare(String(y.name||''),'ar'));
+const sName=id=>(byId(D.suppliers,id)||{}).name||'(محذوف)';
+const pName=id=>(byId(D.products,id)||{}).name||'(محذوف)';
+let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1800)};
+const FORMS=['buy','pay','sell','newsup','newprod'];
+const typing=()=>{const a=document.activeElement;return a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)};
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(D));return true}catch(e){toast('مفيش مساحة تخزين أو التخزين مقفول');return false}}
+function load(){try{const r=JSON.parse(localStorage.getItem(KEY)||'null');if(r)COLS.forEach(c=>{D[c]=Array.isArray(r[c])?r[c]:[]})}catch(e){}}
+function changed(){if(FORMS.includes(view)){post();return}if(!typing())render()}
+const save=(col,o)=>{o.id=o.id||uid();const a=D[col],i=a.findIndex(x=>x.id===o.id);if(i>=0)a[i]=o;else a.push(o);persist();changed();return Promise.resolve()};
+const del=(col,id)=>{D[col]=D[col].filter(x=>x.id!==id);persist();changed();return Promise.resolve()};
+const getBk=()=>{try{return +localStorage.getItem(KEY+'-bk')||0}catch(e){return 0}};
+const sum=(a,f)=>a.reduce((x,y)=>x+f(y),0);
+
+function supBal(s){const bought=sum(D.purchases.filter(p=>p.supplier===s.id),p=>p.qty*p.cost);const paid=sum(D.payments.filter(p=>p.supplier===s.id),p=>p.amount);return{bought,paid,bal:(+s.opening||0)+bought-paid}}
+function stock(p){const inn=sum(D.purchases.filter(x=>x.product===p.id),x=>x.qty);const out=sum(D.sales.filter(x=>x.product===p.id),x=>x.qty);const book=(+p.opening||0)+inn-out;const c=byId(D.counts,p.id);return{inn,out,book,count:c?c.qty:null,diff:c?c.qty-book:null}}
+const dtxt=d=>d===null?'':d===0?'مظبوط ✓':(d>0?'زيادة '+fmt(d):'عجز '+fmt(-d));
+const dcls=d=>d===null?'':d===0?'ok':d>0?'plus':'minus';
+
+const shell=(title,body,back)=>`<header>${back===false?'':`<button class="back" data-act="go" data-id="${back||'home'}">${back&&back!=='home'?'→ رجوع':'→ الرئيسية'}</button>`}<h1>${esc(title)}</h1></header>${body}`;
+const F=(l,h)=>`<label class="f"><span>${l}</span>${h}</label>`;
+const opts=(arr,sel)=>srt(arr).map(x=>`<option value="${esc(x.id)}"${x.id===sel?' selected':''}>${esc(x.name)}</option>`).join('');
+const big=(id,ic,t,c)=>`<button class="big ${c||''}" data-act="go" data-id="${id}"><span>${ic}</span>${t}</button>`;
+const need=(t,btns)=>shell(t,`<p class="note">لازم الأول تضيف ${btns.map(b=>b[1]).join(' و ')}.</p><div class="bar">${btns.map(b=>`<button class="sec" data-act="go" data-id="${b[0]}">${b[1]}</button>`).join('')}</div>`);
+
+const V={};
+V.home=()=>{
+  const bal=sum(D.suppliers,s=>supBal(s).bal);
+  const val=sum(D.products,p=>Math.max(stock(p).book,0)*(+p.cost||0));
+  const diffs=D.products.filter(p=>{const d=stock(p).diff;return d!==null&&d!==0}).length;
+  const st=(D.suppliers.length||D.products.length)&&Date.now()-getBk()>14*864e5?'<p class="note">خد نسخة احتياطية من البيانات (الزرار اللي تحت) عشان لو الموبايل اتمسح أو اتغيّر.</p>':'';
+  return `<header><h1>جرد وحسابات الموردين</h1></header>${st}
+  <div class="cards"><div class="card"><small>علينا للموردين</small><b>${fmt(bal)}</b></div><div class="card"><small>قيمة المخزون</small><b>${fmt(val)}</b></div><div class="card"><small>أصناف فيها فرق جرد</small><b>${diffs}</b></div></div>
+  <div class="grid">${big('buy','📦','استلام بضاعة','pri')}${big('pay','💵','دفع لمورد','pri')}${big('sell','🛒','بيع')}${big('count','📋','الجرد')}${big('accounts','👥','حسابات الموردين')}${big('stock','👟','المخزون')}${big('newsup','➕','مورد جديد')}${big('newprod','🆕','صنف جديد')}</div><h2>النسخة الاحتياطية</h2><div class="bar"><button class="sec" data-act="backup">⬇️ حفظ نسخة</button><button class="sec" data-act="restore" data-ask="1">⬆️ استرجاع نسخة</button></div><input type="file" id="f_file" accept="application/json,.json" hidden>`;
+};
+V.newsup=()=>shell('مورد جديد',`<div class="form">${F('اسم المورد','<input id="f_name" placeholder="مثال: شركة النيل">')}${F('التليفون (اختياري)','<input id="f_phone" type="tel" dir="ltr" inputmode="tel">')}${F('لسه عليك له كام من قبل؟ (اختياري)','<input id="f_open" type="number" inputmode="decimal" placeholder="0">')}<button class="primary" data-act="saveSup">حفظ</button></div><p class="tot">الموردين المسجلين: ${D.suppliers.length}</p>`);
+V.newprod=()=>shell('صنف جديد',`<div class="form"><p class="tot" style="margin:0">اكتب المقاس في الاسم، مثال: جزمة كلاسيك 42</p>${F('اسم الصنف','<input id="f_name">')}${F('النوع','<select id="f_type"><option>جزم</option><option>أحزمة</option><option>أخرى</option></select>')}${F('المورد (اختياري)',`<select id="f_sup"><option value="">بدون</option>${opts(D.suppliers,last.sup)}</select>`)}${F('سعر الشراء','<input id="f_cost" type="number" inputmode="decimal">')}${F('سعر البيع','<input id="f_price" type="number" inputmode="decimal">')}${F('الموجود عندك دلوقتي (عدد)','<input id="f_open" type="number" inputmode="decimal" placeholder="0">')}<button class="primary" data-act="saveProd">حفظ</button></div><p class="tot">الأصناف المسجلة: ${D.products.length}</p>`);
+V.buy=()=>{
+  if(!D.suppliers.length||!D.products.length)return need('استلام بضاعة',[['newsup','مورد'],['newprod','صنف']]);
+  const ps=srt(D.products);
+  return shell('استلام بضاعة',`<div class="form">${F('التاريخ',`<input id="f_date" type="date" value="${last.date||today()}">`)}${F('المورد',`<select id="f_sup">${opts(D.suppliers,last.sup)}</select>`)}${F('الصنف',`<select id="f_prod">${opts(D.products)}</select>`)}${F('الكمية','<input id="f_qty" type="number" inputmode="decimal" placeholder="0">')}${F('سعر شراء القطعة',`<input id="f_cost" type="number" inputmode="decimal" value="${ps[0].cost||''}">`)}<div class="tot" id="f_tot"></div><button class="primary" data-act="saveBuy">حفظ</button></div>`);
+};
+V.pay=()=>{
+  if(!D.suppliers.length)return need('دفع لمورد',[['newsup','مورد']]);
+  return shell('دفع لمورد',`<div class="form">${F('التاريخ',`<input id="f_date" type="date" value="${last.date||today()}">`)}${F('المورد',`<select id="f_sup">${opts(D.suppliers,last.sup)}</select>`)}<div class="tot" id="f_tot"></div>${F('المبلغ','<input id="f_amt" type="number" inputmode="decimal" placeholder="0">')}${F('ملاحظة (اختياري)','<input id="f_note" placeholder="نقدي / تحويل / شيك">')}<button class="primary" data-act="savePay">حفظ</button></div>`);
+};
+V.sell=()=>{
+  if(!D.products.length)return need('بيع',[['newprod','صنف']]);
+  const ps=srt(D.products);
+  return shell('بيع',`<div class="form">${F('التاريخ',`<input id="f_date" type="date" value="${last.date||today()}">`)}${F('الصنف',`<select id="f_prod">${opts(D.products)}</select>`)}${F('الكمية','<input id="f_qty" type="number" inputmode="decimal" value="1">')}${F('سعر البيع للقطعة',`<input id="f_price" type="number" inputmode="decimal" value="${ps[0].price||''}">`)}<div class="tot" id="f_tot"></div><button class="primary" data-act="saveSell">حفظ</button></div>`);
+};
+V.accounts=()=>{
+  const ss=D.suppliers.map(s=>({s,b:supBal(s)})).sort((x,y)=>y.b.bal-x.b.bal);
+  const tot=sum(ss,x=>x.b.bal);
+  return shell('حسابات الموردين',`<div class="card" style="margin-bottom:12px"><small>إجمالي اللي علينا</small><b>${fmt(tot)}</b></div>${ss.length?ss.map(x=>`<div class="row tap" data-act="go" data-id="supplier" data-arg="${esc(x.s.id)}"><div class="nm">${esc(x.s.name)}<small>مشتريات ${fmt(x.b.bought)} • مدفوع ${fmt(x.b.paid)}</small></div><div class="amt ${x.b.bal<0?'neg':''}">${fmt(x.b.bal)}</div></div>`).join(''):'<p class="note">لسه مفيش موردين.</p>'}<div class="bar"><button class="sec" data-act="go" data-id="newsup">➕ مورد جديد</button></div>`);
+};
+V.supplier=()=>{
+  const s=byId(D.suppliers,arg);if(!s)return shell('المورد',`<p class="note">المورد مش موجود.</p>`,'accounts');
+  const b=supBal(s);
+  const mv=[...D.purchases.filter(x=>x.supplier===s.id).map(x=>({k:'p',col:'purchases',id:x.id,date:x.date,amt:x.qty*x.cost,t:`بضاعة: ${pName(x.product)} × ${fmt(x.qty)} بسعر ${fmt(x.cost)}`})),...D.payments.filter(x=>x.supplier===s.id).map(x=>({k:'d',col:'payments',id:x.id,date:x.date,amt:x.amount,t:'دفعة'+(x.note?': '+x.note:'')}))].sort((a,c)=>String(c.date||'').localeCompare(String(a.date||'')));
+  return shell(s.name,`<div class="sum"><div class="card"><small>رصيد سابق</small><b>${fmt(s.opening)}</b></div><div class="card"><small>إجمالي المشتريات</small><b>${fmt(b.bought)}</b></div><div class="card"><small>إجمالي المدفوع</small><b>${fmt(b.paid)}</b></div><div class="card"><small>المتبقي له</small><b class="${b.bal<0?'neg':''}">${fmt(b.bal)}</b></div></div>${s.phone?`<p class="tot" dir="ltr" style="text-align:right">${esc(s.phone)}</p>`:''}<div class="bar"><button class="primary" data-act="go" data-id="pay" data-sup="${esc(s.id)}">💵 دفع</button><button class="sec" data-act="go" data-id="buy" data-sup="${esc(s.id)}">📦 بضاعة</button></div><h2>الحركات</h2>${mv.length?mv.map(m=>`<div class="row"><div class="nm">${esc(m.t)}<small>${esc(m.date||'')}</small></div><div class="amt ${m.k==='d'?'ok':''}">${m.k==='d'?'−':'+'}${fmt(m.amt)}</div><button class="mini" data-act="del" data-ask="1" data-col="${m.col}" data-id="${esc(m.id)}">حذف</button></div>`).join(''):'<p class="note">مفيش حركات لسه.</p>'}${mv.length?'':`<div class="bar"><button class="sec" data-act="delSup" data-ask="1" data-id="${esc(s.id)}">حذف المورد</button></div>`}`,'accounts');
+};
+const match=(p,q)=>!q||String(p.name).includes(q.trim());
+function rowsStock(q){
+  const ps=srt(D.products).filter(p=>match(p,q));
+  if(!ps.length)return '<p class="note">مفيش أصناف.</p>';
+  return ps.map(p=>{const s=stock(p);const free=!D.purchases.some(x=>x.product===p.id)&&!D.sales.some(x=>x.product===p.id);return `<div class="row"><div class="nm">${esc(p.name)}<small>${esc(p.type||'')} • قيمة ${fmt(Math.max(s.book,0)*(+p.cost||0))}</small></div><div class="amt ${s.book<=0?'neg':''}">${fmt(s.book)}</div>${free?`<button class="mini" data-act="delProd" data-ask="1" data-id="${esc(p.id)}">حذف</button>`:''}</div>`}).join('');
+}
+V.stock=()=>shell('المخزون',`<input id="f_search" placeholder="دوّر على صنف…" style="margin-bottom:10px"><div id="list">${rowsStock('')}</div><div class="bar"><button class="sec" data-act="go" data-id="newprod">🆕 صنف جديد</button></div>`);
+function rowsCount(q){
+  const ps=srt(D.products).filter(p=>match(p,q));
+  if(!ps.length)return '<p class="note">مفيش أصناف.</p>';
+  return ps.map(p=>{const s=stock(p);return `<div class="row"><div class="nm">${esc(p.name)}<small>الدفتري: ${fmt(s.book)}</small></div><input type="number" inputmode="decimal" dir="ltr" placeholder="العدد" data-cnt="${esc(p.id)}" value="${s.count===null?'':s.count}"><span class="diff ${dcls(s.diff)}" id="d_${esc(p.id)}">${dtxt(s.diff)}</span></div>`}).join('');
+}
+V.count=()=>{
+  const n=D.counts.filter(c=>byId(D.products,c.id)).length;
+  return shell('الجرد',`<p class="tot">اكتب العدد الفعلي قدام كل صنف. اتعدّ ${n} من ${D.products.length}</p><input id="f_search" placeholder="دوّر على صنف…" style="margin-bottom:10px"><div id="list">${rowsCount('')}</div><div class="bar"><button class="sec" data-act="approve" data-ask="1">اعتمد الجرد</button><button class="sec" data-act="resetCount" data-ask="1">جرد جديد</button></div><p class="tot">"اعتمد الجرد" بيخلّي الرصيد = العدد اللي كتبته. "جرد جديد" بيمسح الأعداد بس.</p>`);
+};
+
+function post(){
+  const t=$('#f_tot');if(!t)return;
+  if(view==='pay'){const s=byId(D.suppliers,($('#f_sup')||{}).value);t.textContent=s?'المتبقي له دلوقتي: '+fmt(supBal(s).bal):''}
+  else if(view==='buy')t.textContent='الإجمالي: '+fmt(num('#f_qty')*num('#f_cost'));
+  else if(view==='sell'){const p=byId(D.products,($('#f_prod')||{}).value);t.textContent=(p?'المتاح: '+fmt(stock(p).book)+' — ':'')+'الإجمالي: '+fmt(num('#f_qty')*num('#f_price'))}
+}
+function render(){
+  app.innerHTML=(V[view]||V.home)();
+  post();
+}
+
+const A={};
+A.go=b=>{view=b.dataset.id;arg=b.dataset.arg||null;if(b.dataset.sup)last.sup=b.dataset.sup;render();scrollTo(0,0)};
+A.del=async b=>{try{await del(b.dataset.col,b.dataset.id);toast('اتحذف')}catch(e){toast('مشكلة، جرّب تاني')}};
+A.delSup=async b=>{try{await del('suppliers',b.dataset.id);view='accounts';render();toast('اتحذف')}catch(e){toast('مشكلة، جرّب تاني')}};
+A.delProd=async b=>{try{await del('products',b.dataset.id);toast('اتحذف')}catch(e){toast('مشكلة، جرّب تاني')}};
+A.saveSup=async()=>{
+  const name=$('#f_name').value.trim();if(!name)return toast('اكتب اسم المورد');
+  if(D.suppliers.some(s=>s.name===name))return toast('المورد ده موجود');
+  try{await save('suppliers',{name,phone:$('#f_phone').value.trim(),opening:num('#f_open')});render();toast('اتسجل ✓');$('#f_name').focus()}catch(e){toast('مشكلة في الحفظ')}
+};
+A.saveProd=async()=>{
+  const name=$('#f_name').value.trim();if(!name)return toast('اكتب اسم الصنف');
+  if(D.products.some(p=>p.name===name))return toast('الصنف ده موجود');
+  try{await save('products',{name,type:$('#f_type').value,supplier:$('#f_sup').value,cost:num('#f_cost'),price:num('#f_price'),opening:num('#f_open')});render();toast('اتسجل ✓');$('#f_name').focus()}catch(e){toast('مشكلة في الحفظ')}
+};
+A.saveBuy=async()=>{
+  const supplier=$('#f_sup').value,product=$('#f_prod').value,qty=num('#f_qty'),cost=num('#f_cost'),date=$('#f_date').value||today();
+  if(!(qty>0))return toast('اكتب الكمية');
+  last.sup=supplier;last.date=date;
+  try{await save('purchases',{date,supplier,product,qty,cost});const p=byId(D.products,product);if(p&&p.cost!==cost)await save('products',{...p,cost});$('#f_qty').value='';post();toast('اتسجل ✓')}catch(e){toast('مشكلة في الحفظ')}
+};
+A.savePay=async()=>{
+  const supplier=$('#f_sup').value,amount=num('#f_amt'),date=$('#f_date').value||today();
+  if(!(amount>0))return toast('اكتب المبلغ');
+  last.sup=supplier;last.date=date;
+  try{await save('payments',{date,supplier,amount,note:$('#f_note').value.trim()});$('#f_amt').value='';$('#f_note').value='';post();toast('اتسجل ✓')}catch(e){toast('مشكلة في الحفظ')}
+};
+A.saveSell=async()=>{
+  const product=$('#f_prod').value,qty=num('#f_qty'),price=num('#f_price'),date=$('#f_date').value||today();
+  if(!(qty>0))return toast('اكتب الكمية');
+  last.date=date;
+  try{await save('sales',{date,product,qty,price});const p=byId(D.products,product);if(p&&p.price!==price)await save('products',{...p,price});$('#f_qty').value='1';post();toast('اتسجل ✓')}catch(e){toast('مشكلة في الحفظ')}
+};
+A.backup=()=>{try{const b=new Blob([JSON.stringify(D)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='jard-backup-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();try{localStorage.setItem(KEY+'-bk',String(Date.now()))}catch(e){}toast('النسخة اتحفظت في التنزيلات');render()}catch(e){toast('مشكلة في حفظ النسخة')}};
+A.restore=()=>{const f=$('#f_file');if(f)f.click()};
+A.resetCount=async()=>{try{await Promise.all(D.counts.map(c=>del('counts',c.id)));toast('بدأنا جرد جديد')}catch(e){toast('مشكلة، جرّب تاني')}};
+A.approve=async()=>{
+  try{
+    for(const p of D.products){const s=stock(p);if(s.count===null)continue;if(s.diff!==0)await save('products',{...p,opening:(+p.opening||0)+s.diff});await del('counts',p.id)}
+    toast('اتعتمد الجرد ✓')
+  }catch(e){toast('مشكلة، جرّب تاني')}
+};
+
+app.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  if(b.dataset.ask&&!b.classList.contains('armed')){
+    b.classList.add('armed');b._t=b.textContent;b.textContent='اضغط تاني للتأكيد';
+    setTimeout(()=>{b.classList.remove('armed');if(b._t)b.textContent=b._t},3000);return;
+  }
+  const f=A[b.dataset.act];if(f)f(b);
+});
+app.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.cnt){
+    const p=byId(D.products,t.dataset.cnt);if(!p)return;
+    const diff=t.value===''?null:(+t.value)-stock(p).book;
+    const el=$('#d_'+t.dataset.cnt);if(el){el.textContent=dtxt(diff);el.className='diff '+dcls(diff)}
+  }else if(t.id==='f_search'){$('#list').innerHTML=(view==='count'?rowsCount:rowsStock)(t.value)}
+  else post();
+});
+app.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='f_file'){const f=t.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(r.result);if(!COLS.every(c=>Array.isArray(j[c])))throw 0;COLS.forEach(c=>{D[c]=j[c]});persist();render();toast('البيانات اتسترجعت ✓')}catch(e){toast('الملف ده مش نسخة صحيحة')}};r.readAsText(f);return}
+  if(t.dataset.cnt){
+    const id=t.dataset.cnt;
+    (t.value===''?del('counts',id):save('counts',{id,qty:+t.value,date:today()})).catch(()=>toast('مشكلة في الحفظ'));
+    return;
+  }
+  if(t.id==='f_prod'){const p=byId(D.products,t.value);if(p){if(view==='buy')$('#f_cost').value=p.cost||'';if(view==='sell')$('#f_price').value=p.price||''}}
+  if(t.id==='f_sup')last.sup=t.value;
+  post();
+});
+
+function init(){
+  load();render();
+  try{if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+}
+init();
+})();
+</script>
+</body>
+</html>
