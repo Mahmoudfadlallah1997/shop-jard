@@ -197,7 +197,20 @@ A.saveSell=async()=>{
   last.date=date;
   try{await save('sales',{date,product,qty,price});const p=byId(D.products,product);if(p&&p.price!==price)await save('products',{...p,price});$('#f_qty').value='1';post();toast('اتسجل ✓')}catch(e){toast('مشكلة في الحفظ')}
 };
-A.backup=()=>{try{const b=new Blob([JSON.stringify(D)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='jard-backup-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();try{localStorage.setItem(KEY+'-bk',String(Date.now()))}catch(e){}toast('النسخة اتحفظت في التنزيلات');render()}catch(e){toast('مشكلة في حفظ النسخة')}};
+A.backup=async()=>{
+  const name='jard-backup-'+today()+'.json',data=JSON.stringify(D);
+  try{
+    const C=window.Capacitor,P=C&&C.Plugins;
+    if(C&&C.isNativePlatform&&C.isNativePlatform()&&P&&P.Filesystem&&P.Share){
+      const r=await P.Filesystem.writeFile({path:name,data:data,directory:'CACHE',encoding:'utf8'});
+      await P.Share.share({title:'نسخة احتياطية',url:r.uri,dialogTitle:'احفظ النسخة (Drive أو واتساب أو الملفات)'});
+    }else{
+      const b=new Blob([data],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();
+    }
+    try{localStorage.setItem(KEY+'-bk',String(Date.now()))}catch(e){}
+    toast('تمام ✓');render();
+  }catch(e){toast('مشكلة في حفظ النسخة')}
+};
 A.restore=()=>{const f=$('#f_file');if(f)f.click()};
 A.resetCount=async()=>{try{await Promise.all(D.counts.map(c=>del('counts',c.id)));toast('بدأنا جرد جديد')}catch(e){toast('مشكلة، جرّب تاني')}};
 A.approve=async()=>{
